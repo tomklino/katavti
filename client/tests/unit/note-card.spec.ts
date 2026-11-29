@@ -55,6 +55,21 @@ describe('NoteCard focus states', () => {
     expect(wrapper.find('.note-body').attributes('aria-hidden')).toBe('false')
   })
 
+  it('switches between Markdown and preview using the action button', async () => {
+    const wrapper = mountCard(true)
+    try {
+      const button = wrapper.get('.mode-button')
+      expect(button.text()).toBe('Show preview')
+      await button.trigger('click')
+      expect(button.text()).toBe('Show Markdown')
+      expect(wrapper.find('.rendered').exists()).toBe(true)
+      await button.trigger('click')
+      expect(button.text()).toBe('Show preview')
+      expect(wrapper.find('.markdown-editor').exists()).toBe(true)
+      expect(wrapper.emitted('activate')).toBeUndefined()
+    } finally { wrapper.unmount() }
+  })
+
   it('renders full Markdown headings, bullet lists, and task lists', () => {
     const wrapper = mountCard(true, '## Second level\n\n* Bullet\n* [x] Done\n* [ ] Todo', false)
     expect(wrapper.get('.rendered h2').text()).toBe('Second level')
@@ -133,7 +148,7 @@ describe('NoteCard focus states', () => {
     const view = (wrapper.vm.$refs.editor as any).view
     view.dispatch({ selection })
 
-    await wrapper.get('.raw-toggle input').setValue(false)
+    await wrapper.get('.mode-button').trigger('click')
     ;(wrapper.get('.note-body').element as HTMLElement).scrollTop = 240
     wrapper.unmount()
 
@@ -141,10 +156,10 @@ describe('NoteCard focus states', () => {
     try {
       expect(returned.find('.rendered').exists()).toBe(true)
       expect((returned.get('.note-body').element as HTMLElement).scrollTop).toBe(240)
-      await returned.get('.raw-toggle input').setValue(true)
+      await returned.get('.mode-button').trigger('click')
       const returnedView = (returned.vm.$refs.editor as any).view
       expect(returnedView.state.selection.main).toMatchObject(selection)
-      await returned.get('.raw-toggle input').setValue(false)
+      await returned.get('.mode-button').trigger('click')
       expect((returned.get('.note-body').element as HTMLElement).scrollTop).toBe(240)
     } finally { returned.unmount() }
   })
