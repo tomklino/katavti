@@ -141,6 +141,11 @@ export function createStore(remoteApi: NotesApi = notesApi, localApi: NotesApi =
         ++pinGeneration
         if (state.user === user && browserDay() === date) commit('removePin', id)
       },
+      async loadNote({ state, commit }, id: string) {
+        const user = state.user
+        const note = await selectedApi(state).read(id)
+        if (state.user === user && !state.unsavedNotes[id]) commit('setNote', { id, note })
+      },
       async reloadNote({ state, commit }, id: string) {
         try {
           // Unlike normal offline-friendly reads, conflict recovery must fetch

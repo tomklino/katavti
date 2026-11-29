@@ -17,6 +17,13 @@ describe('labels', () => {
       expect(browserMatchesLabel(content, label)).toBe(matchesLabel(content, label))
     }
   })
+  it('accepts dashed and underscored keys but excludes fenced and indented code', () => {
+    const sample = 'tenant-id: 123\nproject_name: demo\n\n```yaml\nhidden: yes\n```\n\n    ignored: yes\n\n~~~\nnope: yes\n~~~'
+    const expected = [['tenant-id', '123'], ['project_name', 'demo']]
+    expect(parseLabels(sample)).toEqual(expected)
+    expect(browserParseLabels(sample)).toEqual(expected)
+    expect(matchesLabel(sample, 'hidden: yes')).toBe(false)
+  })
   it('matches the entire key/value pair without case sensitivity', () => {
     expect(matchesLabel(content, 'TAG: ISSUE')).toBe(true)
     expect(matchesLabel(content, '2P: tom')).toBe(true)

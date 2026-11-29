@@ -1,5 +1,5 @@
 <template>
-  <article class="note" :class="{ active, browsing, unsaved }" @click="$emit('activate')">
+  <article class="note" :class="{ active, browsing, unsaved, 'drag-over': dragOver }" @click="$emit('activate')" @dragenter="dragEnter" @dragover="dragOverFile" @dragleave="dragLeave" @drop="dropFiles">
     <header :tabindex="active ? -1 : 0" :role="active ? undefined : 'button'" :aria-expanded="active" @keydown.enter.self.prevent="$emit('activate')" @keydown.space.self.prevent="$emit('activate')">
       <span class="note-number" aria-hidden="true">{{ (index + 1).toString().padStart(2, '0') }}</span>
       <div class="note-heading"><strong>{{ title }}</strong><time v-if="active">{{ formattedDate }}<span> / {{ pinLabel || (editable ? 'Daily note' : 'From your notebook') }}</span></time></div>
@@ -12,7 +12,9 @@
         <button type="button" class="mode-button" @click.stop="raw = !raw"><span>{{ raw ? 'Show preview' : 'Show Markdown' }}</span></button>
         <button v-if="editable" type="button" :disabled="uploading" @click.stop="chooseAssets">{{ uploading ? 'Uploading…' : 'Attach' }}</button>
         <input v-if="editable" ref="assetInput" class="asset-input" type="file" multiple aria-label="Upload assets" @change="attachFiles" @click.stop>
-        <button type="button" @click.stop="copy"><span aria-hidden="true">▢</span> {{ copyLabel }}</button>
+        <button type="button" @click.stop="copy">{{ copyLabel }}</button>
+        <a :href="noteUrl" target="_blank" rel="noopener" @click.stop.prevent="popOut">Pop out</a>
+        <button type="button" @click.stop="copyLink">{{ linkLabel }}</button>
       </div>
       <span v-else class="note-chevron" aria-hidden="true">↗</span>
     </header>
@@ -87,7 +89,7 @@ export default defineComponent({
     const positions = markRaw(this.pinLabel ? new Map() as typeof views.daily.notes : this.browsing ? views.home.notes : views.daily.notes)
     const position = markRaw(positions.get(this.id) ?? { raw: this.startRaw, rawScroll: 0, previewScroll: 0 })
     return {
-      positions, position, raw: position.raw, copyLabel: 'Copy', timer: 0, reloading: false, pendingContent: null as string | null,
+      positions, position, raw: position.raw, copyLabel: 'Copy', linkLabel: 'Copy link', dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
       uploading: false, uploadName: '', uploadIndex: 0, uploadTotal: 0,
       uploadProgress: { stage: 'saving', percent: null } as AssetUploadProgress,
       pendingAttachments: [] as PendingAttachment[], contentVersion: 0, disposed: false,
@@ -99,6 +101,7 @@ export default defineComponent({
   },
   computed: {
     presentation(): Presentation { return !this.active ? 'hidden' : this.raw ? 'raw' : 'preview' },
+    noteUrl(): string { return `${window.location.origin}${import.meta.env.BASE_URL}note/${encodeURIComponent(this.id)}` },
     pinPeriod(): NotePin['period'] | undefined { return this.$store.state.pins.find((pin: NotePin) => pin.id === this.id)?.period },
     note(): any { return this.$store.state.notes[this.id] || { content: '', ISODateString: new Date().toISOString() } },
     title(): string { return this.note.content.split('\n').find((line: string) => line.trim())?.replace(/^#+\s*/, '') || 'Untitled note' },
@@ -340,9 +343,28 @@ export default defineComponent({
       this.pendingAttachments = this.pendingAttachments.filter(item => item.filename !== filename)
     },
     chooseAssets() { (this.$refs.assetInput as HTMLInputElement)?.click() },
+    dragEnter(event: DragEvent) {
+      if (this.editable && this.active && event.dataTransfer?.types.includes('Files')) { event.preventDefault(); this.dragOver = true }
+    },
+    dragOverFile(event: DragEvent) {
+      if (this.editable && this.active && event.dataTransfer?.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }
+    },
+    dragLeave(event: DragEvent) {
+      if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) this.dragOver = false
+    },
+    dropFiles(event: DragEvent) {
+      this.dragOver = false
+      if (!this.editable || !this.active || !event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault(); event.stopPropagation()
+      void this.uploadFiles(Array.from(event.dataTransfer.files))
+    },
     async attachFiles(event: Event) {
       const input = event.target as HTMLInputElement
       const files = Array.from(input.files || [])
+      input.value = ''
+      await this.uploadFiles(files)
+    },
+    async uploadFiles(files: File[]) {
       if (!files.length || this.uploading || !this.editable) return
       this.uploading = true; this.assetMessage = ''; this.assetError = false
       this.uploadTotal = files.length; this.uploadIndex = 1; this.uploadName = files[0].name
@@ -371,15 +393,31 @@ export default defineComponent({
           ? 'Upload complete. Links are ready to attach.'
           : `${files.length} asset${files.length === 1 ? '' : 's'} attached. Click a link in Preview to download.`
       } catch (error) { this.assetMessage = (error as Error).message || 'Unable to store asset in this browser.'; this.assetError = true }
-      finally { this.uploading = false; input.value = '' }
+      finally { this.uploading = false }
     },
     async openAsset(event: MouseEvent) {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.copy-code')
+      if (button) {
+        event.stopPropagation()
+        try {
+          await navigator.clipboard.writeText(button.parentElement?.querySelector('code')?.textContent || '')
+          button.setAttribute('aria-label', 'Code copied')
+        } catch { button.setAttribute('aria-label', 'Copy code failed') }
+        window.setTimeout(() => button.setAttribute('aria-label', 'Copy code'), 1500)
+        return
+      }
       const anchor = (event.target as HTMLElement).closest('a')
       const match = anchor?.getAttribute('href')?.match(/^\.\.\/assets\/([0-9a-f-]{36}-[a-zA-Z0-9._-]{1,120})$/)
       if (!match) return
       event.preventDefault(); event.stopPropagation()
       try { await downloadNoteAsset(this.id, match[1], this.$store.state.user?.email || '') }
       catch (error) { this.assetMessage = (error as Error).message; this.assetError = true }
+    },
+    popOut() { this.flushPendingEdit(); window.open(this.noteUrl, '_blank', 'popup,noopener,width=900,height=700') },
+    async copyLink() {
+      try { await navigator.clipboard.writeText(this.noteUrl); this.linkLabel = 'Link copied!' }
+      catch { this.linkLabel = 'Copy failed' }
+      window.setTimeout(() => { this.linkLabel = 'Copy link' }, 1500)
     },
     async copy() {
       try { await navigator.clipboard.writeText(this.note.content); this.copyLabel = 'Copied!' }
@@ -398,6 +436,7 @@ export default defineComponent({
   transition: background-color 140ms ease, border-color 140ms ease;
 }
 .note:hover { border-color: var(--muted); }
+.note.drag-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .note.active { background: var(--surface); border-color: var(--active-line); box-shadow: var(--note-shadow); cursor: default; flex: 1 1 0; min-height: 0; }
 .note.unsaved, .note.active.unsaved { border-left-color: #dc2626; }
 .note.browsing { flex: 0 0 auto; min-height: 0; overflow: visible; }
@@ -476,7 +515,7 @@ time span { opacity: .8; }
 .pending-attachments > div > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pending-attachments button { background: var(--surface); border-color: var(--line); flex-shrink: 0; font-size: 11px; padding: 5px 8px; }
 .actions button:disabled { cursor: wait; opacity: .6; }
-.actions button { align-items: center; background: var(--surface); border-color: var(--line); display: flex; font-size: 11px; gap: 5px; padding: 7px 10px; }
+.actions button, .actions a { align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: inherit; display: flex; font-size: 11px; gap: 5px; padding: 7px 10px; text-decoration: none; }
 .actions .mode-button { display: grid; }
 .mode-button::after { content: 'Show Markdown'; grid-area: 1 / 1; visibility: hidden; }
 .mode-button span { grid-area: 1 / 1; }
@@ -495,11 +534,12 @@ time span { opacity: .8; }
 .save-state.pending > span { background: #d97706; }
 @media (max-width: 600px) {
   header { gap: 8px; padding: 0 10px; }
+  header:has(.note-labels), .note.active header { padding-top: 8px; padding-bottom: 8px; }
   .note.active header { min-height: 48px; }
   header { flex-wrap: wrap; }
   .note-labels { flex-basis: 100%; order: 2; padding-bottom: 6px; }
   time span { display: none; }
-  .actions { gap: 6px; }.actions button { font-size: 10px; padding: 5px 7px; }
+  .actions { gap: 6px; flex-wrap: wrap; }.actions button, .actions a { font-size: 10px; padding: 5px 7px; }
   .rendered { padding: 0 12px 12px; }
   .note-footer { font-size: 8px; padding: 6px 10px; }
 }
@@ -510,7 +550,10 @@ time span { opacity: .8; }
 .rendered :deep(input[type="checkbox"]) { margin: 0 .5rem 0 -1.4rem; }
 .rendered :deep(blockquote) { border-left: 4px solid #cbd5e1; color: #475569; margin-left: 0; padding-left: 1rem; }
 .rendered :deep(code) { background: #e2e8f0; border-radius: 4px; padding: .1rem .3rem; }
-.rendered :deep(pre) { background: #e2e8f0; border-radius: 6px; overflow: auto; padding: 1rem; }
+.rendered :deep(.markdown-label) { background: var(--tag-bg); border-radius: 4px; color: var(--tag-text); display: table; margin: 4px 0; padding: 2px 8px; }
+.rendered :deep(.code-snippet) { position: relative; }
+.rendered :deep(.copy-code) { position: absolute; top: 6px; left: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: var(--text); cursor: pointer; padding: 4px; }
+.rendered :deep(pre) { background: #e2e8f0; border-radius: 6px; overflow: auto; padding: 2.5rem 1rem 1rem; }
 .rendered :deep(pre code) { background: transparent; padding: 0; }
 .rendered :deep(.hljs-keyword), .rendered :deep(.hljs-selector-tag), .rendered :deep(.hljs-literal) { color: #7c3aed; font-weight: 600; }
 .rendered :deep(.hljs-title), .rendered :deep(.hljs-title.function_) { color: #0369a1; }
