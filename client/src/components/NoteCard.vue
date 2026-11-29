@@ -552,7 +552,7 @@ time span { opacity: .8; }
 .rendered :deep(code) { background: #e2e8f0; border-radius: 4px; padding: .1rem .3rem; }
 .rendered :deep(.markdown-label) { background: var(--tag-bg); border-radius: 4px; color: var(--tag-text); display: table; margin: 4px 0; padding: 2px 8px; }
 .rendered :deep(.code-snippet) { position: relative; }
-.rendered :deep(.copy-code) { position: absolute; top: 6px; left: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: var(--text); cursor: pointer; padding: 4px; }
+.rendered :deep(.copy-code) { position: absolute; top: 6px; right: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: var(--text); cursor: pointer; padding: 4px; }
 .rendered :deep(pre) { background: #e2e8f0; border-radius: 6px; overflow: auto; padding: 2.5rem 1rem 1rem; }
 .rendered :deep(pre code) { background: transparent; padding: 0; }
 .rendered :deep(.hljs-keyword), .rendered :deep(.hljs-selector-tag), .rendered :deep(.hljs-literal) { color: #7c3aed; font-weight: 600; }
