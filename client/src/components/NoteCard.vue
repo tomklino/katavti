@@ -85,12 +85,12 @@ const assetPath = /^\.\.\/assets\/([0-9a-f-]{36}-[a-zA-Z0-9._-]{1,120})$/
 
 export default defineComponent({
   components: { MarkdownEditor },
-  props: { id: { type: String, required: true }, index: { type: Number, default: 0 }, editable: Boolean, active: { type: Boolean, default: true }, startRaw: Boolean, browsing: Boolean, pinLabel: String },
+  props: { id: { type: String, required: true }, index: { type: Number, default: 0 }, editable: Boolean, active: { type: Boolean, default: true }, startRaw: Boolean, browsing: Boolean, pinLabel: String, isolated: Boolean },
   emits: ['activate', 'pinned', 'unpinned'],
   setup() { return { pinId: `pin-${useId()}` } },
   data() {
     const views = getViewState(this.$store)
-    const positions = markRaw(this.pinLabel ? new Map() as typeof views.daily.notes : this.browsing ? views.home.notes : views.daily.notes)
+    const positions = markRaw(this.pinLabel || this.isolated ? new Map() as typeof views.daily.notes : this.browsing ? views.home.notes : views.daily.notes)
     const position = markRaw(positions.get(this.id) ?? { raw: this.startRaw, rawScroll: 0, previewScroll: 0 })
     return {
       positions, position, raw: position.raw, copyLabel: 'Copy note', copyFeedback: '', feedbackX: 0, feedbackY: 0, feedbackTimer: 0, copyGeneration: 0, dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
