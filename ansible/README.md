@@ -76,14 +76,38 @@ For a normal application release, use `playbooks/update.yml` instead of `site.ym
 
 It does not discover or provision Azure resources, manage DNS, migrate data, fetch Key Vault configuration, or alter the existing storage and secrets. Those must already exist from the initial deployment. The existing active slot is retained for rollback.
 
-From the repository root, after checking out the new release tag:
+From the repository root, use the release wrapper:
 
-```bash
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible/.venv/bin/ansible-galaxy collection install -r ansible/requirements.yml
-ANSIBLE_CONFIG=ansible/ansible.cfg ansible/.venv/bin/ansible-playbook \\
-  -i /home/tom/katavti-inventory/hosts.yml \\
-  -e @/home/tom/katavti-inventory/group_vars/all.yml \\
-  ansible/playbooks/update.yml
+```sh
+az login
+az account set --subscription SUBSCRIPTION_ID
+./deploy --files-from azure-katavti-deployment
 ```
 
-The update playbook still needs Azure CLI access during the image build because the client image obtains its Google client ID from Key Vault. It does not require Google Cloud DNS credentials.
+`--files-from` is required and names a private Azure Blob container. In the active
+subscription the container name must identify exactly one storage account; the
+caller needs permission to list storage accounts and their containers, and
+**Storage Blob Data Reader** on the selected container. The wrapper downloads
+`hosts.yml` and `group_vars/all.yml` into a private temporary directory, removes
+it on exit, and runs the update from a clean checkout of `origin/main`. It reuses
+an existing release tag at that commit or creates and pushes the next patch tag.
+It requires Git, Python 3, Ansible, Docker, and the Azure CLI. Image builds also
+need access to the Azure Key Vault containing the Google client ID. Google Cloud
+DNS credentials are not required for updates.
+
+To update the stored files, upload them without committing them to Git (use
+`--overwrite` only when intentionally replacing existing files):
+
+```sh
+az storage blob upload --auth-mode login --account-name STORAGE_ACCOUNT \
+  --container-name azure-katavti-deployment --name hosts.yml \
+  --file /path/to/hosts.yml --overwrite
+az storage blob upload --auth-mode login --account-name STORAGE_ACCOUNT \
+  --container-name azure-katavti-deployment --name group_vars/all.yml \
+  --file /path/to/group_vars/all.yml --overwrite
+```
+
+Uploading requires **Storage Blob Data Contributor** on the container. Keep it
+private and grant access only to trusted deployers; the files can contain
+sensitive deployment configuration. The wrapper does not fetch other files
+referenced by the inventory (for example SSH keys); provision those separately.
