@@ -9,7 +9,7 @@
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h-5l-1 6-4 4v2h13v-2l-3-4V3ZM12.5 15v6" /></svg>
       </button>
       <div v-if="active" class="actions">
-        <label class="raw-toggle"><input v-model="raw" type="checkbox"><span>{{ raw ? 'Raw' : 'Preview' }}</span></label>
+        <button type="button" class="mode-button" @click.stop="raw = !raw"><span>{{ raw ? 'Show preview' : 'Show Markdown' }}</span></button>
         <button v-if="editable" type="button" :disabled="uploading" @click.stop="chooseAssets">{{ uploading ? 'Uploading…' : 'Attach' }}</button>
         <input v-if="editable" ref="assetInput" class="asset-input" type="file" multiple aria-label="Upload assets" @change="attachFiles" @click.stop>
         <button type="button" @click.stop="copy"><span aria-hidden="true">▢</span> {{ copyLabel }}</button>
@@ -477,8 +477,9 @@ time span { opacity: .8; }
 .pending-attachments button { background: var(--surface); border-color: var(--line); flex-shrink: 0; font-size: 11px; padding: 5px 8px; }
 .actions button:disabled { cursor: wait; opacity: .6; }
 .actions button { align-items: center; background: var(--surface); border-color: var(--line); display: flex; font-size: 11px; gap: 5px; padding: 7px 10px; }
-.raw-toggle { align-items: center; color: var(--muted); cursor: pointer; display: flex; font-size: 11px; gap: 6px; }
-.raw-toggle input { accent-color: var(--accent); height: 12px; margin: 0; width: 12px; }
+.actions .mode-button { display: grid; }
+.mode-button::after { content: 'Show Markdown'; grid-area: 1 / 1; visibility: hidden; }
+.mode-button span { grid-area: 1 / 1; }
 .note-body { display: none; min-height: 0; overflow: auto; }
 .note.active .note-body { display: block; flex: 1; }
 .note.browsing .note-body { flex: 0 0 auto; overflow: visible; }
@@ -499,7 +500,7 @@ time span { opacity: .8; }
   .note-labels { flex-basis: 100%; order: 2; padding-bottom: 6px; }
   time span { display: none; }
   .actions { gap: 6px; }.actions button { font-size: 10px; padding: 5px 7px; }
-  .raw-toggle { font-size: 10px; }.rendered { padding: 0 12px 12px; }
+  .rendered { padding: 0 12px 12px; }
   .note-footer { font-size: 8px; padding: 6px 10px; }
 }
 .rendered :deep(h1), .rendered :deep(h2), .rendered :deep(h3), .rendered :deep(h4), .rendered :deep(h5), .rendered :deep(h6) { line-height: 1.25; margin: 1em 0 .45em; }
