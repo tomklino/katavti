@@ -258,6 +258,12 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertIn("id -u", main)
         self.assertIn("id -g", main)
 
+    def test_images_make_runtime_files_readable_by_non_root_users(self):
+        server = (ROOT.parent / "server/Dockerfile").read_text()
+        client = (ROOT.parent / "client/Dockerfile").read_text()
+        self.assertIn("chmod -R a+rX /app", server)
+        self.assertIn("chmod -R a+rX /usr/share/nginx/html", client)
+
     def test_client_image_accepts_google_client_id_build_argument(self):
         dockerfile = (ROOT.parent / "client/Dockerfile").read_text()
         self.assertIn("ARG VITE_GOOGLE_CLIENT_ID", dockerfile)

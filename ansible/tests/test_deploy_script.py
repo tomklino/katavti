@@ -40,6 +40,7 @@ exit 1
 ''')
         self.stub("git", '''
 find "$TMPDIR" -path '*/files/*' -type f -printf '%m %P\\n' >> "$TEST_LOG"
+printf 'git umask: %s\\n' "$(umask)" >> "$TEST_LOG"
 exit 1
 ''')
         for command in ("python3", "ansible-galaxy", "ansible-playbook", "docker"):
@@ -71,7 +72,8 @@ exit 1
         self.assertIn("--name hosts.yml", log)
         self.assertIn("--name group_vars/all.yml", log)
         self.assertEqual(2, log.count("--auth-mode login"))
-        self.assertIn("600 ", log)
+        self.assertEqual(2, log.count("600 "))
+        self.assertIn("git umask: 0022", log)
         self.assert_cleaned()
 
     def test_missing_or_ambiguous_container_stops_before_download(self):

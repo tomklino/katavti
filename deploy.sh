@@ -60,6 +60,10 @@ az storage blob download --account-name "$ACCOUNT_NAME" --container-name "$CONTA
 az storage blob download --account-name "$ACCOUNT_NAME" --container-name "$CONTAINER" \
     --name group_vars/all.yml --file "$VARS_FILE" --auth-mode login --only-show-errors -o none
 
+# The private work directory and downloaded files retain their restrictive modes.
+# Release checkouts and image builds need readable files for non-root containers.
+umask 022
+
 REMOTE=$(git -C "$ROOT" remote get-url origin)
 CHECKOUT="$WORK_DIR/katavti"
 

@@ -12,5 +12,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY config-defaults.yaml ./config-defaults.yaml
+# The deployment runs with a host-allocated, non-root UID.
+RUN chmod -R a+rX /app
 EXPOSE 3030
 CMD ["npm", "start"]
