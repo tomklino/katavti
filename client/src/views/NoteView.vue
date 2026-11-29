@@ -18,7 +18,7 @@ export default defineComponent({
     id(): string { return String(this.$route.params.id) },
     editable(): boolean {
       const date = this.$store.state.notes[this.id]?.ISODateString?.slice(0, 10)
-      return Boolean(date && date >= browserDay()) || this.$store.state.pins.some((pin: NotePin) => pin.id === this.id)
+      return date === browserDay() || this.$store.state.pins.some((pin: NotePin) => pin.id === this.id)
     },
   },
   watch: { id: 'load', '$store.state.user.email': 'load' },

@@ -63,8 +63,18 @@ describe('popped-out notes', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('preserves editability for future-dated notes', async () => {
+  it('opens an unpinned future-dated note in read-only preview', async () => {
     const { wrapper } = setup('9999-12-31')
+    try {
+      await flushPromises()
+      expect(wrapper.find('.rendered').exists()).toBe(true)
+      await wrapper.get('.mode-button').trigger('click')
+      expect(wrapper.getComponent(MarkdownEditor).props('readonly')).toBe(true)
+    } finally { wrapper.unmount() }
+  })
+
+  it('opens a future-dated note in editable Markdown when it is an active pin', async () => {
+    const { wrapper } = setup('9999-12-31', [{ id: 'note-1', period: 'month' }])
     try {
       await flushPromises()
       expect(wrapper.getComponent(MarkdownEditor).props('readonly')).toBe(false)
