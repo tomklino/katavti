@@ -47,6 +47,16 @@ beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('URL', { createObjectURL: v
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.unstubAllGlobals() })
 
 describe('note attachment feedback and safe insertion', () => {
+  it('uploads dropped files through the same attachment path', async () => {
+    vi.mocked(uploadNoteAsset).mockResolvedValueOnce(result)
+    const wrapper = card(false)
+    const file = new File(['bytes'], 'file.bin')
+    await wrapper.trigger('drop', { dataTransfer: { types: ['Files'], files: [file] } })
+    await flushPromises()
+    expect(uploadNoteAsset).toHaveBeenCalledWith('note-1', file, '', expect.any(Function))
+    expect(wrapper.vm.$store.state.notes['note-1'].content).toContain(result.markdown)
+  })
+
   it('shows immediate file status, byte progress, and server processing without locking the editor', async () => {
     const resolve = delayedUpload()
     const wrapper = card()

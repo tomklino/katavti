@@ -1,10 +1,23 @@
-// A label occupies a whole line: an alphanumeric/underscore key followed by
-// exactly one space and one non-whitespace value. Preserve spelling for display.
-export function parseLabels(content: string): Array<[string, string]> {
-  return content.split('\n').flatMap(line => {
-    const match = /^([a-z0-9][a-z0-9_]*): (\S+)\r?$/i.exec(line)
-    return match ? [[match[1], match[2]]] : []
+import MarkdownIt from 'markdown-it'
+
+const parser = new MarkdownIt()
+const labelPattern = /^([a-z0-9][a-z0-9_-]*): (\S+)\r?$/i
+
+// Only ordinary paragraph lines can be labels; fenced and indented code are excluded.
+export function labelLines(content: string): Array<{ line: number; key: string; value: string }> {
+  const lines = content.split('\n')
+  return parser.parse(content, {}).flatMap(token => {
+    if (token.type !== 'inline' || !token.map) return []
+    const [start, end] = token.map
+    return lines.slice(start, end).flatMap((line, index) => {
+      const match = labelPattern.exec(line)
+      return match ? [{ line: start + index, key: match[1], value: match[2] }] : []
+    })
   })
+}
+
+export function parseLabels(content: string): Array<[string, string]> {
+  return labelLines(content).map(({ key, value }) => [key, value])
 }
 
 export function matchesLabel(content: string, label: string): boolean {

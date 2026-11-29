@@ -3,7 +3,8 @@
 import { defineComponent, markRaw } from 'vue'
 import { markdown } from '@codemirror/lang-markdown'
 import { Annotation, Compartment, EditorState } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view'
+import { labelLines } from '@/labels'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
@@ -11,6 +12,19 @@ import type { EditorPosition } from '@/view-state'
 
 const readonlyCompartment = new Compartment()
 const externalUpdate = Annotation.define<boolean>()
+const labels = ViewPlugin.fromClass(class {
+  decorations
+  constructor(view: EditorView) { this.decorations = this.build(view) }
+  update(update: import('@codemirror/view').ViewUpdate) {
+    if (update.docChanged) this.decorations = this.build(update.view)
+  }
+  build(view: EditorView) {
+    return Decoration.set(labelLines(view.state.doc.toString()).map(({ line }) => {
+      const range = view.state.doc.line(line + 1)
+      return Decoration.mark({ class: 'cm-note-label' }).range(range.from, range.to)
+    }))
+  }
+}, { decorations: plugin => plugin.decorations })
 
 export default defineComponent({
   props: { modelValue: { type: String, required: true }, readonly: Boolean, ariaLabel: { type: String, default: 'Markdown note' } },
@@ -22,7 +36,7 @@ export default defineComponent({
       state: EditorState.create({
         doc: this.modelValue,
         extensions: [
-          markdown(), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+          markdown(), labels, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': this.ariaLabel }),
           syntaxHighlighting(HighlightStyle.define([
             { tag: tags.heading, color: 'var(--syntax-heading, #0369a1)', fontWeight: '700' },
@@ -83,6 +97,7 @@ export default defineComponent({
 .markdown-editor .cm-editor { background: #e2e8f0; color: #1e293b; height: 100%; }
 .markdown-editor .cm-scroller { font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; overflow: auto; }
 .markdown-editor .cm-content { caret-color: #0f766e; padding: 1rem; }
+.markdown-editor .cm-note-label { background: var(--tag-bg); color: var(--tag-text); border-radius: 4px; }
 .markdown-editor .cm-focused { outline: 2px solid #94a3b8; outline-offset: -2px; }
 .markdown-editor .cm-gutters { background: #d8e0e7; border-right: 1px solid #cbd5e1; color: #64748b; }
 </style>
