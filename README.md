@@ -84,6 +84,12 @@ The script uses a fresh, anonymous browser context, creates 12 mock notes throug
 
 Use the pin icon on a note to pin it through the current week, month, or year. A note has one pin period: choosing another replaces it. The colored pin and adjacent label show the current period in Daily and All Notes. Open the pin menu again to change the period or choose **Unpin**. Pins expire at the end of the selected calendar period; weekly pins use your chosen first day of the week.
 
+### Adding links
+
+In an editable Markdown note, select the text to link and press **Ctrl+K** (**⌘K** on a Mac). Paste a URL or pick an existing reference from the current note. You can reuse its definition unchanged or insert its URL in a different format.
+
+For a new URL, choose **Numeric reference** (the first free number), **Inline**, or **Named reference** (enter your own unique name). Reference definitions go at the bottom of the note. Choose **Set as default** to remember a format in this browser. Press **Enter** to insert or **Esc** to cancel; undo removes both the link and any new definition in one step.
+
 ### Note attachments
 
 In **Daily**, click **Attach** to select one or more files of any type (up to 50 MiB per file). Upload status appears immediately with the filename, file count, and progress; authenticated uploads report the percentage of bytes sent and show when server storage is finishing. The editor stays usable. If the note changes during upload (even if the edits are undone), the uploaded file is held behind an **Attach link** button instead of being inserted automatically. In Raw mode automatic insertion or clicking **Attach link** inserts at the current cursor; in Preview it appends. Pictures use Markdown image syntax and display in Preview; other files use plain links. Click a link in Preview, including in **All notes**, to download the original file. Duplicate filenames receive different UUIDs.
