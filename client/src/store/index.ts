@@ -3,7 +3,7 @@ import { authApi, type User } from '@/api/auth'
 import { backUpLocalNotes, createLocalNotesApi, createSyncedNotesApi } from '@/api/local-notes'
 import { notesApi, type ListQuery, type Note, type NotePin, type NotesApi, type WeekStart } from '@/api/notes'
 
-function browserDay(now = new Date()): string {
+export function browserDay(now = new Date()): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
