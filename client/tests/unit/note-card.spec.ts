@@ -23,6 +23,21 @@ function mountCard(active: boolean, content = '# Compact title\nFull note body',
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('NoteCard focus states', () => {
+  it('offers accessible icon-only copy and pop-out controls without a copy-link button', async () => {
+    const wrapper = mountCard(true)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const copy = wrapper.get('[aria-label="Copy note"]')
+    expect(copy.text()).toBe('')
+    expect(wrapper.get('[aria-label="Pop out note"]').text()).toBe('')
+    expect(wrapper.find('[aria-label="Copy link"]').exists()).toBe(false)
+    await copy.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith('# Compact title\nFull note body')
+    expect(wrapper.find('[aria-label="Copied!"]').exists()).toBe(true)
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
   it('displays the stored calendar day without shifting UTC-midnight metadata to yesterday', () => {
     const format = vi.spyOn(Date.prototype, 'toLocaleDateString')
     const wrapper = mountCard(true)

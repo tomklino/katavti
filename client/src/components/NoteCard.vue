@@ -12,9 +12,12 @@
         <button type="button" class="mode-button" @click.stop="raw = !raw"><span>{{ raw ? 'Show preview' : 'Show Markdown' }}</span></button>
         <button v-if="editable" type="button" :disabled="uploading" @click.stop="chooseAssets">{{ uploading ? 'Uploading…' : 'Attach' }}</button>
         <input v-if="editable" ref="assetInput" class="asset-input" type="file" multiple aria-label="Upload assets" @change="attachFiles" @click.stop>
-        <button type="button" @click.stop="copy">{{ copyLabel }}</button>
-        <a :href="noteUrl" target="_blank" rel="noopener" @click.stop.prevent="popOut">Pop out</a>
-        <button type="button" @click.stop="copyLink">{{ linkLabel }}</button>
+        <button type="button" class="icon-action" :aria-label="copyLabel" :title="copyLabel" @click.stop="copy">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+        </button>
+        <a :href="noteUrl" target="_blank" rel="noopener" class="icon-action" aria-label="Pop out note" title="Pop out note" @click.stop.prevent="popOut">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9" /><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4" /></svg>
+        </a>
       </div>
       <span v-else class="note-chevron" aria-hidden="true">↗</span>
     </header>
@@ -89,7 +92,7 @@ export default defineComponent({
     const positions = markRaw(this.pinLabel ? new Map() as typeof views.daily.notes : this.browsing ? views.home.notes : views.daily.notes)
     const position = markRaw(positions.get(this.id) ?? { raw: this.startRaw, rawScroll: 0, previewScroll: 0 })
     return {
-      positions, position, raw: position.raw, copyLabel: 'Copy', linkLabel: 'Copy link', dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
+      positions, position, raw: position.raw, copyLabel: 'Copy note', dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
       uploading: false, uploadName: '', uploadIndex: 0, uploadTotal: 0,
       uploadProgress: { stage: 'saving', percent: null } as AssetUploadProgress,
       pendingAttachments: [] as PendingAttachment[], contentVersion: 0, disposed: false,
@@ -414,15 +417,10 @@ export default defineComponent({
       catch (error) { this.assetMessage = (error as Error).message; this.assetError = true }
     },
     popOut() { this.flushPendingEdit(); window.open(this.noteUrl, '_blank', 'popup,noopener,width=900,height=700') },
-    async copyLink() {
-      try { await navigator.clipboard.writeText(this.noteUrl); this.linkLabel = 'Link copied!' }
-      catch { this.linkLabel = 'Copy failed' }
-      window.setTimeout(() => { this.linkLabel = 'Copy link' }, 1500)
-    },
     async copy() {
       try { await navigator.clipboard.writeText(this.note.content); this.copyLabel = 'Copied!' }
       catch { this.copyLabel = 'Copy failed' }
-      window.setTimeout(() => { this.copyLabel = 'Copy' }, 1500)
+      window.setTimeout(() => { this.copyLabel = 'Copy note' }, 1500)
     },
   },
 })
@@ -516,6 +514,7 @@ time span { opacity: .8; }
 .pending-attachments button { background: var(--surface); border-color: var(--line); flex-shrink: 0; font-size: 11px; padding: 5px 8px; }
 .actions button:disabled { cursor: wait; opacity: .6; }
 .actions button, .actions a { align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; color: inherit; display: flex; font-size: 11px; gap: 5px; padding: 7px 10px; text-decoration: none; }
+.actions .icon-action { justify-content: center; padding: 5px; }
 .actions .mode-button { display: grid; }
 .mode-button::after { content: 'Show Markdown'; grid-area: 1 / 1; visibility: hidden; }
 .mode-button span { grid-area: 1 / 1; }
