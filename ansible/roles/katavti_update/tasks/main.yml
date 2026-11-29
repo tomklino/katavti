@@ -145,6 +145,9 @@
       changed_when: false
 
   rescue:
+    - name: Gather diagnostics before removing the failed update slot
+      ansible.builtin.include_tasks: diagnostics.yml
+
     - name: Stop the failed update slot
       ansible.builtin.command:
         argv:
@@ -161,7 +164,7 @@
 
     - name: Report update candidate failure
       ansible.builtin.fail:
-        msg: The new images failed internal health checks; the active slot was not changed.
+        msg: The candidate startup or internal verification failed; the active slot was not changed. See the failure and diagnostics above.
 
 - name: Render the candidate Caddy route
   ansible.builtin.template:
@@ -242,6 +245,11 @@
         argv: [docker, compose, --project-directory, "{{ katavti_shared_caddy_project_dir }}", exec, -T, "{{ katavti_shared_caddy_service }}", caddy, reload, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
       changed_when: true
 
+    - name: Gather diagnostics after restoring the previous route
+      ansible.builtin.include_tasks: diagnostics.yml
+      vars:
+        katavti_update_diagnose_caddy: true
+
     - name: Stop the failed update slot after rollback
       ansible.builtin.command:
         argv:
@@ -257,4 +265,4 @@
 
     - name: Report rolled-back update failure
       ansible.builtin.fail:
-        msg: The updated slot failed public verification; the prior route was restored.
+        msg: The candidate activation failed; the prior route was restored. See the failure and diagnostics above.

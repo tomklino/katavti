@@ -89,6 +89,10 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertEqual("bifrost-stack_default", compose["networks"]["proxy"]["name"])
         self.assertNotIn("/var/lib/katavti/notes:/data", compose["services"]["server"]["volumes"])
         self.assertIn("/var/lib/katavti/sessions:/sessions", compose["services"]["server"]["volumes"])
+        for service in ("client", "server"):
+            healthcheck = compose["services"][service]["healthcheck"]["test"]
+            self.assertIn("wget", healthcheck)
+            self.assertNotIn("-q", healthcheck)
         filesystem = yaml.safe_load(self.render("docker-compose.yml.j2", katavti_azure_storage_enabled=False))
         self.assertIn("/var/lib/katavti/notes:/data", filesystem["services"]["server"]["volumes"])
         self.assertIn("/var/lib/katavti/sessions:/sessions", filesystem["services"]["server"]["volumes"])
@@ -206,6 +210,31 @@ class DeploymentContractTest(unittest.TestCase):
         self.assertIn('katavti_previous_route: "{{ katavti_staging_dir }}', main)
         self.assertIn("Remove legacy Workspace Notes route from Caddy", tasks)
         self.assertIn("Restore legacy Workspace Notes route after failed activation", tasks)
+
+    def test_update_failure_diagnostics_precede_candidate_cleanup(self):
+        role = ROOT / "roles/katavti_update/tasks"
+        tasks = yaml.safe_load((role / "main.yml").read_text())
+        startup = next(task for task in tasks if task["name"] == "Start and verify the updated inactive slot")
+        activation = next(task for task in tasks if task["name"] == "Activate the verified updated slot")
+        for block in (startup, activation):
+            rescue = block["rescue"]
+            diagnostics = next(i for i, task in enumerate(rescue) if task.get("ansible.builtin.include_tasks") == "diagnostics.yml")
+            cleanup = next(i for i, task in enumerate(rescue) if task["name"].startswith("Stop the failed update slot"))
+            self.assertLess(diagnostics, cleanup)
+        activation_diagnostics = next(task for task in activation["rescue"] if task.get("ansible.builtin.include_tasks") == "diagnostics.yml")
+        self.assertTrue(activation_diagnostics["vars"]["katavti_update_diagnose_caddy"])
+
+        diagnostics = yaml.safe_load((role / "diagnostics.yml").read_text())
+        commands = [task for task in diagnostics if "ansible.builtin.command" in task]
+        self.assertEqual(3, len(commands))
+        for task in commands:
+            self.assertFalse(task["failed_when"])
+            self.assertFalse(task["changed_when"])
+            self.assertIn("register", task)
+        self.assertIn(".State", str(commands[0]))
+        self.assertIn("--tail", commands[1]["ansible.builtin.command"]["argv"])
+        self.assertIn("when", commands[2])
+        self.assertEqual(3, sum("ansible.builtin.debug" in task for task in diagnostics))
 
     def test_secrets_are_fetched_on_the_target_with_managed_identity(self):
         tasks = (ROOT / "roles/katavti/tasks/main.yml").read_text()

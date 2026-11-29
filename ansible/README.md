@@ -11,6 +11,7 @@ This directory builds immutable release images and performs a blue-green deploym
 - Only `katavti.caddy` is managed. Its hostname-scoped catch-all cannot match Bifrost or another hostname.
 - The complete Caddy configuration is validated before a graceful reload.
 - The old slot remains running. Failed public checks restore the prior route and gracefully reload it.
+- Update failures report candidate container states (including health-check output and exit/OOM status) and the last 200 log lines before cleanup. Activation failures also report the last 100 shared Caddy log lines. Diagnostic collection is best-effort; logs can contain sensitive application or request data, so handle deployment output accordingly.
 - Cleanup is deliberately manual and is not provided until deployment behavior has been confirmed.
 
 Caddy's existing persistent `/data` and `/config` continue to own certificate issuance and renewal. This automation does not replace those volumes.

@@ -1,0 +1,72 @@
+---
+# Collect only container state, not the full inspect output (which includes env vars).
+- name: Inspect candidate container states and health checks
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - '{{ "{{json .State}}" }}'
+      - "{{ item }}"
+  loop:
+    - "{{ katavti_update_server_container }}"
+    - "{{ katavti_update_client_container }}"
+  register: katavti_update_diagnostic_states
+  changed_when: false
+  failed_when: false
+
+- name: Show candidate container states and health checks
+  ansible.builtin.debug:
+    msg: |-
+      {{ item.item }} inspect (rc={{ item.rc | default('unknown') }}):
+      {{ item.stdout | default('') }}
+      {{ item.stderr | default(item.msg | default('')) }}
+  loop: "{{ katavti_update_diagnostic_states.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Collect recent candidate container logs
+  ansible.builtin.command:
+    argv: [docker, logs, --timestamps, --tail, '200', "{{ item }}"]
+  loop:
+    - "{{ katavti_update_server_container }}"
+    - "{{ katavti_update_client_container }}"
+  register: katavti_update_diagnostic_logs
+  changed_when: false
+  failed_when: false
+
+- name: Show recent candidate container logs
+  ansible.builtin.debug:
+    msg: |-
+      {{ item.item }} logs (rc={{ item.rc | default('unknown') }}):
+      {{ item.stdout | default('') }}
+      {{ item.stderr | default(item.msg | default('')) }}
+  loop: "{{ katavti_update_diagnostic_logs.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Collect recent shared Caddy logs for activation failures
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - --project-directory
+      - "{{ katavti_shared_caddy_project_dir }}"
+      - logs
+      - --no-color
+      - --timestamps
+      - --tail
+      - '100'
+      - "{{ katavti_shared_caddy_service }}"
+  register: katavti_update_diagnostic_caddy
+  changed_when: false
+  failed_when: false
+  when: katavti_update_diagnose_caddy | default(false) | bool
+
+- name: Show recent shared Caddy logs
+  ansible.builtin.debug:
+    msg: |-
+      Shared Caddy logs (rc={{ katavti_update_diagnostic_caddy.rc | default('unknown') }}):
+      {{ katavti_update_diagnostic_caddy.stdout | default('') }}
+      {{ katavti_update_diagnostic_caddy.stderr | default(katavti_update_diagnostic_caddy.msg | default('')) }}
+  when: katavti_update_diagnose_caddy | default(false) | bool

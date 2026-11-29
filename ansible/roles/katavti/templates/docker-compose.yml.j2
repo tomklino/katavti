@@ -9,7 +9,7 @@ services:
     memswap_limit: "{{ katavti_client_memory_mb }}m"
     networks: [proxy]
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:{{ katavti_client_port }}/"]
+      test: [CMD, wget, -O, /dev/null, "http://127.0.0.1:{{ katavti_client_port }}/"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -33,7 +33,7 @@ services:
       - "{{ katavti_config_dir }}:/config:ro"
     networks: [proxy]
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:{{ katavti_server_port }}{{ katavti_api_base_path }}/health"]
+      test: [CMD, wget, -O, /dev/null, "http://127.0.0.1:{{ katavti_server_port }}{{ katavti_api_base_path }}/health"]
       interval: 5s
       timeout: 3s
       retries: 12
