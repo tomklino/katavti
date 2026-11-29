@@ -12,6 +12,7 @@
   --tag-bg: #e5edf9;
   --tag-text: #557ba5;
   --editor-bg: #fbfcfe;
+  --editor-selection: #c8d7ea;
   --syntax-heading: #49728a;
   --syntax-link: #426a9b;
   --syntax-emphasis: #76618a;
@@ -40,6 +41,7 @@
   --tag-bg: #2b3830;
   --tag-text: #bbceab;
   --editor-bg: #1a2328;
+  --editor-selection: #445341;
   --syntax-heading: #b5cdab;
   --syntax-link: #9bbfd8;
   --syntax-emphasis: #c6b2d6;
@@ -117,6 +119,8 @@
 #app .markdown-editor, #app .markdown-editor .cm-editor { background: var(--editor-bg); color: var(--text); }
 #app .markdown-editor .cm-scroller { font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 #app .markdown-editor .cm-content { caret-color: var(--accent); padding: 16px 20px; }
+#app .markdown-editor .cm-editor .cm-selectionBackground { background: var(--editor-selection); }
+#app .markdown-editor .cm-editor .cm-cursor { border-left-color: var(--accent); }
 #app .markdown-editor .cm-focused { outline: none; }
 #app .browsing-notes .markdown-editor, #app .browsing-notes .cm-editor { height: auto; overflow: visible; }
 #app .browsing-notes .cm-scroller { overflow: visible; }

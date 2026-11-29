@@ -1,11 +1,18 @@
-<template><div ref="host" class="markdown-editor" /></template>
+<template>
+  <div class="markdown-editor">
+    <div ref="host" class="markdown-editor-host" />
+    <LinkPicker v-if="linkSelection" :references="linkReferences" :anchor="linkAnchor" :insert-link="insertLink" @close="closeLinkPicker" />
+  </div>
+</template>
 <script lang="ts">
 import { defineComponent, markRaw } from 'vue'
 import { markdown } from '@codemirror/lang-markdown'
-import { Annotation, Compartment, EditorState } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, keymap } from '@codemirror/view'
+import { Annotation, Compartment, EditorState, Prec, Transaction } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, drawSelection, keymap } from '@codemirror/view'
 import { labelLines } from '@/labels'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory } from '@codemirror/commands'
+import LinkPicker from '@/components/LinkPicker.vue'
+import { noteLinkChange, noteLinkReferences, type LinkChoice, type LinkReference } from '@/note-links'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import type { EditorPosition } from '@/view-state'
@@ -27,16 +34,22 @@ const labels = ViewPlugin.fromClass(class {
 }, { decorations: plugin => plugin.decorations })
 
 export default defineComponent({
+  components: { LinkPicker },
   props: { modelValue: { type: String, required: true }, readonly: Boolean, ariaLabel: { type: String, default: 'Markdown note' } },
   emits: ['update:modelValue'],
-  data: () => ({ view: undefined as ReturnType<typeof markRaw<EditorView>> | undefined }),
+  data: () => ({
+    view: undefined as ReturnType<typeof markRaw<EditorView>> | undefined,
+    linkSelection: null as { anchor: number; head: number; from: number; to: number } | null,
+    linkReferences: [] as LinkReference[],
+  }),
   mounted() {
     this.view = markRaw(new EditorView({
       parent: this.$refs.host as HTMLElement,
       state: EditorState.create({
         doc: this.modelValue,
         extensions: [
-          markdown(), labels, history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+          markdown(), labels, drawSelection(), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+          Prec.highest(keymap.of([{ key: 'Mod-k', run: this.openLinkPicker }])),
           EditorView.contentAttributes.of({ 'aria-label': this.ariaLabel }),
           syntaxHighlighting(HighlightStyle.define([
             { tag: tags.heading, color: 'var(--syntax-heading, #0369a1)', fontWeight: '700' },
@@ -50,6 +63,8 @@ export default defineComponent({
           readonlyCompartment.of(EditorState.readOnly.of(this.readonly)),
           EditorView.lineWrapping,
           EditorView.updateListener.of(update => {
+            const { anchor, head } = update.state.selection.main
+            if (this.linkSelection && (update.docChanged || anchor !== this.linkSelection.anchor || head !== this.linkSelection.head)) this.closeLinkPicker(false)
             const external = update.transactions.some(transaction => transaction.annotation(externalUpdate))
             if (update.docChanged && !external) this.$emit('update:modelValue', update.state.doc.toString())
           }),
@@ -60,6 +75,38 @@ export default defineComponent({
   beforeUnmount() { this.view?.destroy() },
   methods: {
     focus() { this.view?.focus() },
+    openLinkPicker(view: EditorView) {
+      const selection = view.state.selection.main
+      if (view.state.readOnly || selection.empty || !view.state.sliceDoc(selection.from, selection.to).trim()) return false
+      this.linkReferences = noteLinkReferences(view.state.doc.toString())
+      const { anchor, head, from, to } = selection
+      this.linkSelection = { anchor, head, from, to }
+      return true
+    },
+    linkAnchor() {
+      const { view, linkSelection } = this
+      if (!view || !linkSelection) return null
+      const rect = view.coordsAtPos(linkSelection.head, linkSelection.head === linkSelection.from ? 1 : -1)
+      const editor = view.scrollDOM.getBoundingClientRect()
+      return rect && rect.bottom > Math.max(editor.top, 0) && rect.top < Math.min(editor.bottom, document.documentElement.clientHeight) ? rect : null
+    },
+    closeLinkPicker(restoreFocus: boolean) {
+      if (!this.linkSelection) return
+      this.linkSelection = null
+      if (restoreFocus) this.view?.focus()
+    },
+    insertLink(choice: LinkChoice) {
+      const { view, linkSelection } = this
+      if (!view || !linkSelection || view.state.readOnly) return 'The note is no longer editable.'
+      const result = noteLinkChange(view.state.doc.toString(), linkSelection.from, linkSelection.to, this.linkReferences, choice)
+      if ('error' in result) return result.error
+      this.closeLinkPicker(true)
+      view.dispatch({
+        changes: result.changes,
+        selection: { anchor: result.cursor },
+        annotations: [Transaction.userEvent.of('input.link'), isolateHistory.of('full')],
+      })
+    },
     capturePosition(): EditorPosition | undefined {
       if (!this.view) return
       const { doc, selection } = this.view.state
@@ -87,6 +134,7 @@ export default defineComponent({
       })
     },
     readonly(value: boolean) {
+      if (value) this.closeLinkPicker(false)
       this.view?.dispatch({ effects: readonlyCompartment.reconfigure(EditorState.readOnly.of(value)) })
     },
   },
@@ -94,6 +142,7 @@ export default defineComponent({
 </script>
 <style>
 .markdown-editor { background: #e2e8f0; height: 100%; min-height: 12rem; overflow: hidden; }
+.markdown-editor-host { height: 100%; }
 .markdown-editor .cm-editor { background: #e2e8f0; color: #1e293b; height: 100%; }
 .markdown-editor .cm-scroller { font: 14px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; overflow: auto; }
 .markdown-editor .cm-content { caret-color: #0f766e; padding: 1rem; }
