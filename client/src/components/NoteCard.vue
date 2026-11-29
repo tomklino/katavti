@@ -65,6 +65,7 @@
       <div v-else class="rendered" @click="openAsset" v-html="rendered" />
     </div>
     <footer v-if="active" class="note-footer"><span>{{ wordCount }} words <span class="footer-separator">/</span> Markdown</span><span class="save-state" :class="{ pending: unsaved }" role="status"><span />{{ saveError ? 'Not saved' : unsaved ? 'Saving changes…' : editable ? 'All changes saved' : pinLabel ? 'Pinned · read-only' : 'Read-only · open Daily to write' }}</span></footer>
+    <div v-if="copyFeedback" class="copy-feedback" role="status" :style="{ left: `${feedbackX}px`, top: `${feedbackY}px` }">{{ copyFeedback }}</div>
   </article>
 </template>
 
@@ -92,7 +93,7 @@ export default defineComponent({
     const positions = markRaw(this.pinLabel ? new Map() as typeof views.daily.notes : this.browsing ? views.home.notes : views.daily.notes)
     const position = markRaw(positions.get(this.id) ?? { raw: this.startRaw, rawScroll: 0, previewScroll: 0 })
     return {
-      positions, position, raw: position.raw, copyLabel: 'Copy note', dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
+      positions, position, raw: position.raw, copyLabel: 'Copy note', copyFeedback: '', feedbackX: 0, feedbackY: 0, feedbackTimer: 0, copyGeneration: 0, dragOver: false, timer: 0, reloading: false, pendingContent: null as string | null,
       uploading: false, uploadName: '', uploadIndex: 0, uploadTotal: 0,
       uploadProgress: { stage: 'saving', percent: null } as AssetUploadProgress,
       pendingAttachments: [] as PendingAttachment[], contentVersion: 0, disposed: false,
@@ -166,6 +167,7 @@ export default defineComponent({
       this.positions.delete(this.id)
     }
     this.disposed = true
+    window.clearTimeout(this.feedbackTimer)
     this.clearAssetImages()
     window.removeEventListener('pagehide', this.flushPendingEdit)
     this.stopPositioningPin()
@@ -402,11 +404,7 @@ export default defineComponent({
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('.copy-code')
       if (button) {
         event.stopPropagation()
-        try {
-          await navigator.clipboard.writeText(button.parentElement?.querySelector('code')?.textContent || '')
-          button.setAttribute('aria-label', 'Code copied')
-        } catch { button.setAttribute('aria-label', 'Copy code failed') }
-        window.setTimeout(() => button.setAttribute('aria-label', 'Copy code'), 1500)
+        await this.copyText(button.parentElement?.querySelector('code')?.textContent || '', event, button)
         return
       }
       const anchor = (event.target as HTMLElement).closest('a')
@@ -417,10 +415,24 @@ export default defineComponent({
       catch (error) { this.assetMessage = (error as Error).message; this.assetError = true }
     },
     popOut() { this.flushPendingEdit(); window.open(this.noteUrl, '_blank', 'popup,noopener,width=900,height=700') },
-    async copy() {
-      try { await navigator.clipboard.writeText(this.note.content); this.copyLabel = 'Copied!' }
-      catch { this.copyLabel = 'Copy failed' }
-      window.setTimeout(() => { this.copyLabel = 'Copy note' }, 1500)
+    async copy(event: MouseEvent) {
+      await this.copyText(this.note.content, event, event.currentTarget as HTMLElement)
+    },
+    async copyText(text: string, event: MouseEvent, button: HTMLElement) {
+      const generation = ++this.copyGeneration
+      window.clearTimeout(this.feedbackTimer)
+      const rect = button.getBoundingClientRect()
+      const x = event.detail ? event.clientX : rect.right
+      const y = event.detail ? event.clientY : rect.bottom
+      this.feedbackX = Math.max(4, Math.min(x + 12, window.innerWidth - 130))
+      this.feedbackY = Math.max(4, Math.min(y + 12, window.innerHeight - 40))
+      this.copyFeedback = 'Copying…'
+      let copied = false
+      try { await navigator.clipboard.writeText(text); copied = true } catch { /* Show failure below. */ }
+      if (this.disposed || generation !== this.copyGeneration) return
+      this.copyFeedback = copied ? 'Copied' : 'Failed to copy'
+      this.copyLabel = copied ? 'Copied!' : 'Copy failed'
+      this.feedbackTimer = window.setTimeout(() => { this.copyFeedback = ''; this.copyLabel = 'Copy note' }, 1500)
     },
   },
 })
@@ -523,6 +535,7 @@ time span { opacity: .8; }
 .note.browsing .note-body { flex: 0 0 auto; overflow: visible; }
 .markdown-editor { box-sizing: border-box; }
 .rendered { box-sizing: border-box; font-family: var(--reading-font); font-size: 14px; line-height: 1.65; margin: 0; max-width: 900px; padding: 0 20px 16px; text-align: left; }
+.copy-feedback { background: var(--surface); border: 1px solid var(--active-line); border-radius: 4px; box-shadow: 0 4px 14px #00000018; color: var(--text); font-size: 11px; padding: 5px 8px; pointer-events: none; position: fixed; z-index: 100; }
 .note-footer { align-items: center; border-top: 1px solid var(--line); color: var(--muted); display: flex; flex-shrink: 0; font-size: 9px; justify-content: space-between; padding: 6px 14px; }
 .footer-separator { margin: 0 7px; opacity: .6; }
 .save-error { background: #fee2e2; color: #991b1b; flex-shrink: 0; font-size: 12px; margin: 0; padding: 8px 14px; }
