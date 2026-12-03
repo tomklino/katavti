@@ -66,6 +66,8 @@ The committed configuration uses API port 3030 and Vite uses 8080 internally. Th
 
 ### Compact notes workspace
 
+On the first visit in a browser, the first daily note is populated from `client/src/welcome-note.md`. Users can edit or clear it like any other note; existing browser workspaces are not changed.
+
 The final interface combines Ink’s compact top navigation with Studio’s light palette. The **Color theme** toggle offers sun (**Light**), monitor (**System**), and moon (**Dark**) buttons; dark mode retains Ink’s original palette. It follows the OS by default and remembers explicit choices in both development and production. Theme changes do not remount editors or interrupt pending saves. The prototype design panel has been retired.
 
 **Daily** fills the remaining viewport height, with one expanded writing area and compact note headers. The notes collection never scrolls; long text scrolls inside the active editor or preview. When there are too many notes to keep a usable editor, previous/next controls page the headers. **All Notes** expands every note to its natural height in a single scrolling reading feed. Exact-label search and lookback appear only in **All Notes**: the themed lookback menu highlights the selected range, while a label search highlights a removable chip instead. Short labels stay fully visible; long labels truncate without crowding the search or removal controls. The menu supports arrow keys, Home/End, and Escape. Markdown/raw mode, copy, and autosave remain available.

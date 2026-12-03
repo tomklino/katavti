@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backUpLocalNotes, createLocalNotesApi, createSyncedNotesApi } from '@/api/local-notes'
+import welcomeNote from '@/welcome-note.md?raw'
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>()
@@ -13,6 +14,31 @@ describe('local notes', () => {
   })
 
   afterEach(() => vi.useRealTimers())
+
+  it('seeds only the first note on the first visit and preserves edits on later visits', async () => {
+    const storage = memoryStorage()
+    const api = createLocalNotesApi(storage)
+    const ids = await api.createDaily(4, '2026-09-26')
+
+    expect((await api.read(ids[0])).content).toBe(welcomeNote)
+    expect((await api.read(ids[1])).content).toBe('')
+    await api.update(ids[0], '')
+
+    const returning = createLocalNotesApi(storage)
+    expect((await returning.read((await returning.createDaily(4, '2026-09-26'))[0])).content).toBe('')
+    expect((await returning.read((await returning.createDaily(4, '2026-09-27'))[0])).content).toBe('')
+  })
+
+  it('does not seed an existing empty workspace, and waits for a note slot', async () => {
+    const existing = memoryStorage()
+    existing.setItem('katavti.notes.v1', '{}')
+    const returning = createLocalNotesApi(existing)
+    expect((await returning.read((await returning.createDaily(1, '2026-09-26'))[0])).content).toBe('')
+
+    const fresh = createLocalNotesApi(memoryStorage())
+    expect(await fresh.createDaily(0, '2026-09-26')).toEqual([])
+    expect((await fresh.read((await fresh.createDaily(1, '2026-09-26'))[0])).content).toBe(welcomeNote)
+  })
 
   it('creates and saves date-structured notes in browser storage', async () => {
     const api = createLocalNotesApi(memoryStorage())

@@ -1,4 +1,5 @@
 import type { ListQuery, Note, NotesApi } from './notes'
+import welcomeNote from '../welcome-note.md?raw'
 import { matchesLabel, parseLabels } from '../labels'
 import { backUpNoteAssets } from './assets'
 import { localWeekStart, pinLocally, readLocalPins, writeLocalPins } from './local-pins'
@@ -56,6 +57,7 @@ export function createLocalNotesApi(storage: Storage = localStorage): NotesApi {
     async createDaily(count: number, date: string) {
       const value = new Date(`${date}T00:00:00.000Z`)
       const month = value.toLocaleString('en', { month: 'long', timeZone: 'UTC' }).toLowerCase()
+      const isFirstVisit = storage.getItem(storageKey) === null
       const notes = readStorage(storage)
       const directory = `${value.getUTCFullYear()}/${month}.d/workspaces-${date}`
       const highestExisting = Object.keys(notes).reduce((highest, id) => {
@@ -64,8 +66,11 @@ export function createLocalNotesApi(storage: Storage = localStorage): NotesApi {
       }, 0)
       const total = Math.max(count, highestExisting)
       const ids = Array.from({ length: total }, (_, index) => encodeURIComponent(`${directory}/workspace-${index + 1}.md`))
-      for (const id of ids) notes[id] ||= { content: '', ISODateString: value.toISOString(), tags: [] }
-      writeStorage(storage, notes)
+      for (const [index, id] of ids.entries()) {
+        const content = isFirstVisit && index === 0 ? welcomeNote : ''
+        notes[id] ||= { content, ISODateString: value.toISOString(), tags: parseLabels(content) }
+      }
+      if (ids.length) writeStorage(storage, notes)
       return ids
     },
     async loadDaily(count, date) {
