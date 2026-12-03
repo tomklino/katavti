@@ -95,6 +95,23 @@ describe('MarkdownEditor', () => {
     vi.unstubAllGlobals()
   })
 
+  it('lets Firefox users paste directly without requesting clipboard access', async () => {
+    const readText = vi.fn()
+    vi.stubGlobal('navigator', { platform: navigator.platform, userAgent: 'Mozilla/5.0 Firefox/145.0', clipboard: { readText } })
+    const wrapper = mount(MarkdownEditor, { attachTo: document.body, props: { modelValue: 'Read this' } })
+    wrapper.vm.view!.dispatch({ selection: { anchor: 5, head: 9 } })
+    await wrapper.get('.cm-content').trigger('keydown', linkShortcut)
+    expect(readText).not.toHaveBeenCalled()
+    const dialog = wrapper.get('[role=dialog]')
+    expect(dialog.text()).toContain('Paste your link')
+    expect(document.activeElement).toBe(dialog.get('input').element)
+    await dialog.get('input').setValue('https://example.com')
+    await dialog.get('form').trigger('submit')
+    expect(wrapper.vm.view!.state.doc.toString()).toContain('https://example.com')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
   it('intercepts image paste but leaves text paste and read-only editors alone', async () => {
     const wrapper = mount(MarkdownEditor, { props: { modelValue: 'Note' } })
     const file = new File(['image'], 'screenshot.png', { type: 'image/png' })

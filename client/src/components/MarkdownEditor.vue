@@ -1,7 +1,7 @@
 <template>
   <div class="markdown-editor">
     <div ref="host" class="markdown-editor-host" />
-    <LinkPicker v-if="linkSelection" :references="linkReferences" :anchor="linkAnchor" :insert-link="insertLink" :clipboard-text="clipboardText" @close="closeLinkPicker" />
+    <LinkPicker v-if="linkSelection" :references="linkReferences" :anchor="linkAnchor" :insert-link="insertLink" :clipboard-text="clipboardText" :manual-paste="manualPaste" @close="closeLinkPicker" />
   </div>
 </template>
 <script lang="ts">
@@ -42,6 +42,7 @@ export default defineComponent({
     linkSelection: null as { anchor: number; head: number; from: number; to: number } | null,
     linkReferences: [] as LinkReference[],
     clipboardText: Promise.resolve(''),
+    manualPaste: false,
   }),
   mounted() {
     this.view = markRaw(new EditorView({
@@ -91,9 +92,14 @@ export default defineComponent({
     openLinkPicker(view: EditorView) {
       const selection = view.state.selection.main
       if (view.state.readOnly || selection.empty || !view.state.sliceDoc(selection.from, selection.to).trim()) return false
-      // Request clipboard access during the keyboard gesture; denial is not an error.
-      try { this.clipboardText = navigator.clipboard?.readText?.().catch(() => '') ?? Promise.resolve('') }
-      catch { this.clipboardText = Promise.resolve('') }
+      // Firefox requires a browser-owned paste prompt for clipboard reads. Let the
+      // user paste directly into the focused field instead of opening that menu.
+      this.manualPaste = /Firefox|FxiOS/i.test(navigator.userAgent)
+      this.clipboardText = Promise.resolve('')
+      if (!this.manualPaste) {
+        try { this.clipboardText = navigator.clipboard?.readText?.().catch(() => '') ?? Promise.resolve('') }
+        catch { /* Clipboard access may be unavailable or denied. */ }
+      }
       this.linkReferences = noteLinkReferences(view.state.doc.toString())
       const { anchor, head, from, to } = selection
       this.linkSelection = { anchor, head, from, to }
