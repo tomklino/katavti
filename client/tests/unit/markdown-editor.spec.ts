@@ -1,5 +1,5 @@
 import { undo } from '@codemirror/commands'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 
@@ -64,6 +64,71 @@ describe('MarkdownEditor', () => {
     await wrapper.setProps({ modelValue: 'Updated elsewhere' })
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('suggests only a valid clipboard URL and does not overwrite typing', async () => {
+    let resolve!: (text: string) => void
+    const readText = vi.fn(() => new Promise<string>(done => { resolve = done }))
+    vi.stubGlobal('navigator', { ...navigator, platform: navigator.platform, clipboard: { readText } })
+    const wrapper = mount(MarkdownEditor, { attachTo: document.body, props: { modelValue: 'Read this' } })
+    const open = async () => {
+      wrapper.vm.view!.dispatch({ selection: { anchor: 5, head: 9 } })
+      await wrapper.get('.cm-content').trigger('keydown', linkShortcut)
+    }
+    await open()
+    resolve(' https://example.com/path ')
+    await flushPromises()
+    expect((wrapper.get('[role=dialog] input').element as HTMLInputElement).value).toBe('https://example.com/path')
+    await wrapper.get('[aria-label="Close link picker"]').trigger('click')
+    await open()
+    await wrapper.get('[role=dialog] input').setValue('my own URL')
+    resolve('https://example.org')
+    await flushPromises()
+    expect((wrapper.get('[role=dialog] input').element as HTMLInputElement).value).toBe('my own URL')
+    await wrapper.get('[aria-label="Close link picker"]').trigger('click')
+    await open()
+    resolve('not a URL')
+    await flushPromises()
+    expect((wrapper.get('[role=dialog] input').element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('lets Firefox users paste directly without requesting clipboard access', async () => {
+    const readText = vi.fn()
+    vi.stubGlobal('navigator', { platform: navigator.platform, userAgent: 'Mozilla/5.0 Firefox/145.0', clipboard: { readText } })
+    const wrapper = mount(MarkdownEditor, { attachTo: document.body, props: { modelValue: 'Read this' } })
+    wrapper.vm.view!.dispatch({ selection: { anchor: 5, head: 9 } })
+    await wrapper.get('.cm-content').trigger('keydown', linkShortcut)
+    expect(readText).not.toHaveBeenCalled()
+    const dialog = wrapper.get('[role=dialog]')
+    expect(dialog.text()).toContain('Paste your link')
+    expect(document.activeElement).toBe(dialog.get('input').element)
+    await dialog.get('input').setValue('https://example.com')
+    await dialog.get('form').trigger('submit')
+    expect(wrapper.vm.view!.state.doc.toString()).toContain('https://example.com')
+    wrapper.unmount()
+    vi.unstubAllGlobals()
+  })
+
+  it('intercepts image paste but leaves text paste and read-only editors alone', async () => {
+    const wrapper = mount(MarkdownEditor, { props: { modelValue: 'Note' } })
+    const file = new File(['image'], 'screenshot.png', { type: 'image/png' })
+    const paste = (items: unknown[]) => {
+      const event = new Event('paste', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', { value: { items, getData: () => 'plain text' } })
+      wrapper.get('.cm-content').element.dispatchEvent(event)
+      return event
+    }
+    const image = { kind: 'file', type: 'image/png', getAsFile: () => file }
+    expect(paste([image]).defaultPrevented).toBe(true)
+    expect(wrapper.emitted('paste-images')).toEqual([[[file]]])
+    paste([{ kind: 'string', type: 'text/plain' }])
+    expect(wrapper.vm.view!.state.doc.toString()).toContain('plain text')
+    await wrapper.setProps({ readonly: true })
+    paste([image])
+    expect(wrapper.emitted('paste-images')).toHaveLength(1)
     wrapper.unmount()
   })
 

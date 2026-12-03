@@ -8,8 +8,9 @@
     <form @submit.prevent="submit">
       <label>Link URL
         <input v-if="reference" :value="reference.href" type="text" readonly>
-        <input v-else ref="urlInput" v-model="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="off" spellcheck="false" @input="error = ''">
+        <input v-else ref="urlInput" v-model="url" type="text" inputmode="url" placeholder="https://example.com" autocomplete="off" spellcheck="false" :aria-describedby="manualPaste ? 'link-paste-hint' : undefined" @input="error = ''">
       </label>
+      <p v-if="manualPaste && !reference" id="link-paste-hint" class="link-paste-hint">Paste your link with Ctrl+V (⌘V on Mac).</p>
       <label v-if="references.length">Or reuse a reference
         <select v-model="existing" @change="chooseReference">
           <option value="">Enter a new URL</option>
@@ -47,6 +48,8 @@ export default defineComponent({
     references: { type: Array as PropType<LinkReference[]>, required: true },
     anchor: { type: Function as PropType<() => CaretRect | null>, required: true },
     insertLink: { type: Function as PropType<(choice: LinkChoice) => string | undefined>, required: true },
+    clipboardText: { type: Object as PropType<Promise<string>>, required: true },
+    manualPaste: Boolean,
   },
   emits: { close: (_restoreFocus: boolean) => true },
   data: () => {
@@ -62,6 +65,14 @@ export default defineComponent({
     panel.showPopover?.()
     this.position()
     input.focus({ preventScroll: true })
+    void this.clipboardText.then(text => {
+      const candidate = text.trim()
+      if (this.url || this.existing || !/^https?:\/\//i.test(candidate) || /[\s<>\\]/.test(candidate)) return
+      try {
+        const url = new URL(candidate)
+        if (url.hostname) this.url = candidate
+      } catch { /* Ignore clipboard text that is not a web URL. */ }
+    }).catch(() => {})
     window.addEventListener('resize', this.position)
     window.addEventListener('scroll', this.position, true)
     window.visualViewport?.addEventListener('resize', this.position)
@@ -148,5 +159,6 @@ export default defineComponent({
 .link-picker .link-picker-heading button { font-size: 16px; line-height: 1; padding: 4px 7px; }
 .link-picker button[aria-disabled="true"] { border-color: transparent; color: var(--muted, #475569); cursor: default; }
 .link-picker button[type="submit"] { background: var(--accent, #2563eb); border-color: transparent; color: var(--on-accent, #fff); margin-left: auto; }
+.link-paste-hint { color: var(--muted, #475569); margin: 0; }
 .link-picker-error { color: var(--text, #1e293b); border-left: 2px solid #dc2626; margin: 0; padding-left: 6px; }
 </style>

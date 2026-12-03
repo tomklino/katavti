@@ -3,7 +3,6 @@
     <header :tabindex="active ? -1 : 0" :role="active ? undefined : 'button'" :aria-expanded="active" @keydown.enter.self.prevent="$emit('activate')" @keydown.space.self.prevent="$emit('activate')">
       <span class="note-number" aria-hidden="true">{{ (index + 1).toString().padStart(2, '0') }}</span>
       <div class="note-heading"><strong>{{ title }}</strong><time v-if="active">{{ formattedDate }}<span> / {{ pinLabel || (editable ? 'Daily note' : 'From your notebook') }}</span></time></div>
-      <div v-if="labels.length" class="note-labels"><span v-for="([key, value], labelIndex) in labels" :key="labelIndex" class="note-label">{{ key }}: {{ value }}</span></div>
       <span v-if="pinPeriod" class="note-label pin-label">{{ pinPeriod[0].toUpperCase() + pinPeriod.slice(1) }}</span>
       <button ref="pinButton" type="button" class="pin-button" :class="{ pinned: pinPeriod }" :aria-label="`Pin ${title}`" :aria-pressed="Boolean(pinPeriod)" :aria-expanded="pinOpen" :aria-controls="pinId" :popovertarget="pinId" aria-haspopup="dialog" @click.stop>
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h-5l-1 6-4 4v2h13v-2l-3-4V3ZM12.5 15v6" /></svg>
@@ -61,7 +60,7 @@
       </div>
     </div>
     <div ref="body" class="note-body" :aria-hidden="!active">
-      <MarkdownEditor v-if="raw" ref="editor" :model-value="note.content" :readonly="!editable" :aria-label="`Edit ${title}`" @update:model-value="edit" />
+      <MarkdownEditor v-if="raw" ref="editor" :model-value="note.content" :readonly="!editable" :aria-label="`Edit ${title}`" @update:model-value="edit" @paste-images="pasteImages" />
       <div v-else class="rendered" @click="openAsset" v-html="rendered" />
     </div>
     <footer v-if="active" class="note-footer"><span>{{ wordCount }} words <span class="footer-separator">/</span> Markdown</span><span class="save-state" :class="{ pending: unsaved }" role="status"><span />{{ saveError ? 'Not saved' : unsaved ? 'Saving changes…' : editable ? 'All changes saved' : pinLabel ? 'Pinned · read-only' : 'Read-only · open Daily to write' }}</span></footer>
@@ -70,7 +69,6 @@
 </template>
 
 <script lang="ts">
-import { parseLabels } from '@/labels'
 import { defineComponent, markRaw, useId } from 'vue'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import { markdown } from '@/markdown'
@@ -110,7 +108,6 @@ export default defineComponent({
     note(): any { return this.$store.state.notes[this.id] || { content: '', ISODateString: new Date().toISOString() } },
     title(): string { return this.note.content.split('\n').find((line: string) => line.trim())?.replace(/^#+\s*/, '') || 'Untitled note' },
     formattedDate(): string { return new Date(this.note.ISODateString).toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) },
-    labels(): Array<[string, string]> { return parseLabels(this.note.content) },
     wordCount(): number { return this.note.content.trim() ? this.note.content.trim().split(/\s+/).length : 0 },
     imageFilenames(): string[] {
       return [...new Set(markdown.parse(this.note.content, {}).flatMap(token => token.children || [])
@@ -363,6 +360,11 @@ export default defineComponent({
       event.preventDefault(); event.stopPropagation()
       void this.uploadFiles(Array.from(event.dataTransfer.files))
     },
+    pasteImages(files: File[]) {
+      if (!this.active || !this.editable) return
+      if (this.uploading) { this.assetMessage = 'Wait for the current upload to finish before pasting images.'; this.assetError = true; return }
+      void this.uploadFiles(files)
+    },
     async attachFiles(event: Event) {
       const input = event.target as HTMLInputElement
       const files = Array.from(input.files || [])
@@ -459,7 +461,6 @@ strong { display: block; font-size: 13px; font-weight: 550; overflow: hidden; te
 .note.active .note-number { color: var(--accent); }
 time { color: var(--muted); display: block; font-size: 10px; margin-top: 5px; }
 time span { opacity: .8; }
-.note-labels { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .note-label { background: var(--tag-bg); border-radius: 4px; color: var(--tag-text); font-size: 10px; overflow-wrap: anywhere; padding: 3px 8px; }
 .note-chevron { color: var(--muted); font-size: 15px; margin-left: 8px; }
 .pin-button { align-items: center; background: transparent; border-color: transparent; color: var(--muted); display: flex; justify-content: center; min-height: 24px; min-width: 26px; padding: 3px; }
@@ -546,10 +547,9 @@ time span { opacity: .8; }
 .save-state.pending > span { background: #d97706; }
 @media (max-width: 600px) {
   header { gap: 8px; padding: 0 10px; }
-  header:has(.note-labels), .note.active header { padding-top: 8px; padding-bottom: 8px; }
+  .note.active header { padding-top: 8px; padding-bottom: 8px; }
   .note.active header { min-height: 48px; }
   header { flex-wrap: wrap; }
-  .note-labels { flex-basis: 100%; order: 2; padding-bottom: 6px; }
   time span { display: none; }
   .actions { gap: 6px; flex-wrap: wrap; }.actions button, .actions a { font-size: 10px; padding: 5px 7px; }
   .rendered { padding: 0 12px 12px; }

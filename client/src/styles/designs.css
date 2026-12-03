@@ -13,6 +13,7 @@
   --tag-text: #557ba5;
   --editor-bg: #fbfcfe;
   --editor-selection: #c8d7ea;
+  --reading-selection: #9bbce8;
   --syntax-heading: #49728a;
   --syntax-link: #426a9b;
   --syntax-emphasis: #76618a;
@@ -42,6 +43,7 @@
   --tag-text: #bbceab;
   --editor-bg: #1a2328;
   --editor-selection: #445341;
+  --reading-selection: #566f84;
   --syntax-heading: #b5cdab;
   --syntax-link: #9bbfd8;
   --syntax-emphasis: #c6b2d6;
@@ -56,7 +58,7 @@
 #app button:disabled { cursor: wait; opacity: .6; }
 :where(#app) button, :where(#app) input, :where(#app) select { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
 #app :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#app ::selection { background: var(--tag-bg); color: var(--text); }
+#app ::selection { background: var(--reading-selection); color: var(--text); }
 #app .app-header { align-items: center; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; flex: 0 0 auto; gap: 24px; min-height: 48px; padding: 0 16px; flex-wrap: wrap; }
 #app .brand { align-items: center; display: flex; gap: 8px; letter-spacing: -.04em; }
 #app .brand > span:last-child { font-size: 20px; font-weight: 500; }
