@@ -74,9 +74,10 @@ describe('NoteCard focus states', () => {
     wrapper.unmount()
   })
 
-  it('displays all valid key/value labels and excludes invalid lines', () => {
-    const wrapper = mountCard(false, 'tag: issue\nsomething else: base\n#Title: something\nNumber: 123\n2p: Tom')
-    expect(wrapper.findAll('.note-label').map(label => label.text())).toEqual(['tag: issue', 'Number: 123', '2p: Tom'])
+  it('does not display note labels in the title bar', () => {
+    const wrapper = mountCard(false, '# Title\ntag: issue\nNumber: 123')
+    expect(wrapper.find('header .note-labels').exists()).toBe(false)
+    expect(wrapper.get('header').text()).not.toContain('tag: issue')
     wrapper.unmount()
   })
 
@@ -166,9 +167,9 @@ describe('NoteCard focus states', () => {
     wrapper.unmount()
   })
 
-  it('shows label and accurate word count without modifying the Markdown', () => {
+  it('keeps labels in Markdown and shows an accurate word count', () => {
     const wrapper = mountCard(true, '# A thought\n\nLabel: design\n\nKeep it simple.')
-    expect(wrapper.get('.note-label').text()).toBe('Label: design')
+    expect(wrapper.get('.cm-content').text()).toContain('Label: design')
     expect(wrapper.get('.note-footer').text()).toContain('8 words')
     expect(wrapper.vm.$store.state.notes['note-1'].content).toContain('Label: design')
     wrapper.unmount()

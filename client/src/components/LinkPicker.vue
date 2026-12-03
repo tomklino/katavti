@@ -47,6 +47,7 @@ export default defineComponent({
     references: { type: Array as PropType<LinkReference[]>, required: true },
     anchor: { type: Function as PropType<() => CaretRect | null>, required: true },
     insertLink: { type: Function as PropType<(choice: LinkChoice) => string | undefined>, required: true },
+    clipboardText: { type: Object as PropType<Promise<string>>, required: true },
   },
   emits: { close: (_restoreFocus: boolean) => true },
   data: () => {
@@ -62,6 +63,14 @@ export default defineComponent({
     panel.showPopover?.()
     this.position()
     input.focus({ preventScroll: true })
+    void this.clipboardText.then(text => {
+      const candidate = text.trim()
+      if (this.url || this.existing || !/^https?:\/\//i.test(candidate) || /[\s<>\\]/.test(candidate)) return
+      try {
+        const url = new URL(candidate)
+        if (url.hostname) this.url = candidate
+      } catch { /* Ignore clipboard text that is not a web URL. */ }
+    }).catch(() => {})
     window.addEventListener('resize', this.position)
     window.addEventListener('scroll', this.position, true)
     window.visualViewport?.addEventListener('resize', this.position)

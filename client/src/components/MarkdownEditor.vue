@@ -1,7 +1,7 @@
 <template>
   <div class="markdown-editor">
     <div ref="host" class="markdown-editor-host" />
-    <LinkPicker v-if="linkSelection" :references="linkReferences" :anchor="linkAnchor" :insert-link="insertLink" @close="closeLinkPicker" />
+    <LinkPicker v-if="linkSelection" :references="linkReferences" :anchor="linkAnchor" :insert-link="insertLink" :clipboard-text="clipboardText" @close="closeLinkPicker" />
   </div>
 </template>
 <script lang="ts">
@@ -36,11 +36,12 @@ const labels = ViewPlugin.fromClass(class {
 export default defineComponent({
   components: { LinkPicker },
   props: { modelValue: { type: String, required: true }, readonly: Boolean, ariaLabel: { type: String, default: 'Markdown note' } },
-  emits: ['update:modelValue'],
+  emits: ['update:modelValue', 'paste-images'],
   data: () => ({
     view: undefined as ReturnType<typeof markRaw<EditorView>> | undefined,
     linkSelection: null as { anchor: number; head: number; from: number; to: number } | null,
     linkReferences: [] as LinkReference[],
+    clipboardText: Promise.resolve(''),
   }),
   mounted() {
     this.view = markRaw(new EditorView({
@@ -51,12 +52,24 @@ export default defineComponent({
           markdown(), labels, drawSelection(), history(), keymap.of([...defaultKeymap, ...historyKeymap]),
           Prec.highest(keymap.of([{ key: 'Mod-k', run: this.openLinkPicker }])),
           EditorView.contentAttributes.of({ 'aria-label': this.ariaLabel }),
+          EditorView.domEventHandlers({
+            paste: (event, view) => {
+              if (view.state.readOnly) return false
+              const files = Array.from(event.clipboardData?.items || [])
+                .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+                .map(item => item.getAsFile()).filter((file): file is File => file !== null)
+              if (!files.length) return false
+              event.preventDefault()
+              this.$emit('paste-images', files)
+              return true
+            },
+          }),
           syntaxHighlighting(HighlightStyle.define([
             { tag: tags.heading, color: 'var(--syntax-heading, #0369a1)', fontWeight: '700' },
             { tag: [tags.link, tags.url], color: 'var(--syntax-link, #2563eb)', textDecoration: 'underline' },
             { tag: tags.emphasis, color: 'var(--syntax-emphasis, #7c3aed)', fontStyle: 'italic' },
             { tag: tags.strong, color: 'var(--syntax-strong, #7c2d12)', fontWeight: '700' },
-            { tag: tags.monospace, color: 'var(--syntax-code, #9f1239)', backgroundColor: 'var(--collapsed, #cbd5e1)' },
+            { tag: tags.monospace, color: 'var(--syntax-code, #9f1239)' },
             { tag: tags.meta, color: 'var(--muted, #64748b)' },
             { tag: tags.list, color: 'var(--accent, #047857)', fontWeight: '600' },
           ])),
@@ -78,6 +91,9 @@ export default defineComponent({
     openLinkPicker(view: EditorView) {
       const selection = view.state.selection.main
       if (view.state.readOnly || selection.empty || !view.state.sliceDoc(selection.from, selection.to).trim()) return false
+      // Request clipboard access during the keyboard gesture; denial is not an error.
+      try { this.clipboardText = navigator.clipboard?.readText?.().catch(() => '') ?? Promise.resolve('') }
+      catch { this.clipboardText = Promise.resolve('') }
       this.linkReferences = noteLinkReferences(view.state.doc.toString())
       const { anchor, head, from, to } = selection
       this.linkSelection = { anchor, head, from, to }

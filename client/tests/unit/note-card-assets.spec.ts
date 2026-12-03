@@ -57,6 +57,21 @@ describe('note attachment feedback and safe insertion', () => {
     expect(wrapper.vm.$store.state.notes['note-1'].content).toContain(result.markdown)
   })
 
+  it('uploads pasted images and defers insertion if the note changes', async () => {
+    const resolve = delayedUpload()
+    const wrapper = card()
+    const file = new File(['bytes'], 'screenshot.png', { type: 'image/png' })
+    wrapper.findComponent(MarkdownEditor).vm.$emit('paste-images', [file])
+    expect(uploadNoteAsset).toHaveBeenCalledWith('note-1', file, '', expect.any(Function))
+    changeNote(wrapper, 'Changed while uploading')
+    resolve(result)
+    await flushPromises()
+    expect(wrapper.vm.$store.state.notes['note-1'].content).not.toContain(result.markdown)
+    expect(wrapper.get('.pending-attachments').text()).toContain('screenshot.png')
+    await wrapper.get('.pending-attachments button').trigger('click')
+    expect(wrapper.vm.$store.state.notes['note-1'].content).toContain(result.markdown)
+  })
+
   it('shows immediate file status, byte progress, and server processing without locking the editor', async () => {
     const resolve = delayedUpload()
     const wrapper = card()
