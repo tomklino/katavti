@@ -184,6 +184,34 @@ npm --prefix client run dev
 
 When developing through Kubernetes, the Ingress supplies the shared origin instead. Anonymous notes remain only in browser `localStorage`. Once authenticated, every edit is written locally and to the API under the authenticated email's date-based server directory.
 
+### CLI
+
+Requires Node.js 20 or later. From this checkout, run `npm link` to install the `katavti` command, or use `node cli/katavti.mjs` directly.
+
+```sh
+katavti --server https://your-katavti.example login
+katavti daily create 4 --date 2026-09-25
+katavti notes list --label 'tag: issue'
+katavti notes get '2026%2Fseptember.d%2Fworkspaces-2026-09-25%2Fworkspace-1.md'
+katavti notes save '2026%2Fseptember.d%2Fworkspaces-2026-09-25%2Fworkspace-1.md' --file note.md --revision REVISION
+katavti logout
+```
+
+Login opens the web app. Sign in if necessary, explicitly authorize the CLI, and paste the one-time code into the terminal. `--no-browser` prints the link without opening it. If the email link opens in another tab, use **Return to CLI authorization** after signing in. A separate bearer session is stored in `$XDG_CONFIG_HOME/katavti/credentials.json` (or `~/.config/katavti/credentials.json`) with owner-only permissions. `logout` revokes that session, not your browser session. Protect this file like a password; sessions currently have no server-side expiration. Codes are valid for five minutes and are held in server memory, so authorization and exchange must reach the same server process. Use HTTPS except for localhost/loopback. The server origin can also be set with `KATAVTI_SERVER`; `--api-path` selects a non-default API base path.
+
+Run `katavti --help` for the full syntax. The named commands cover the application API:
+
+| API operation | CLI command |
+| --- | --- |
+| Health, account session, logout | `health`, `whoami`, `logout` |
+| List, read, update, import notes | `notes list`, `notes get ID`, `notes save ID --file FILE`, `notes import ID --file FILE` |
+| Create daily notes | `daily create NUM` |
+| List, add, remove pins | `pins list`, `pins add ID --period week --date YYYY-MM-DD`, `pins remove ID --date YYYY-MM-DD` |
+| Get, set week-start preference | `preference get`, `preference set monday` |
+| Upload, download attachments | `assets upload ID FILENAME --file FILE`, `assets download ID FILENAME --file FILE` |
+
+Login handles the authorization exchange in the browser; the magic-link, Google and development fake-login endpoints are browser sign-in mechanisms rather than separate CLI commands. `api METHOD PATH [--data JSON]` is an escape hatch for JSON API requests. Asset filenames must use the API's UUID-v4-prefixed format, e.g. `12345678-1234-4234-8234-123456789abc-file.txt`. Responses are JSON for scripting. For conflict-safe updates, read the note's `revision` and pass it to `notes save`; omitting it performs an unconditional update. Exit status is nonzero on errors.
+
 Authentication supports email magic links and Google Identity Services. Without SMTP configuration, a development-only link is returned to the login panel and printed by the server. For real email and Google login, configure:
 
 ```bash

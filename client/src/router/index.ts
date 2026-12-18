@@ -4,6 +4,7 @@ import HomeView from '../views/HomeView.vue'
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/daily' },
   { path: '/daily', name: 'daily', component: () => import('../views/DailyView.vue') },
+  { path: '/cli-auth', name: 'cli-auth', component: () => import('../views/CliAuthView.vue') },
   { path: '/browse', name: 'home', component: HomeView },
   { path: '/note/:id', name: 'note', component: () => import('../views/NoteView.vue') },
 ]

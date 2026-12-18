@@ -98,7 +98,7 @@ export function createAuthService(options: {
   async function userForSession(session?: string) { return sessions ? sessions.get(session) : undefined }
   async function signOut(session?: string) { await (await sessionsReady).delete(session) }
 
-  return { requestMagicLink, consumeMagicLink, signInWithGoogle, fakeLogin, userForSession, signOut }
+  return { requestMagicLink, consumeMagicLink, signInWithGoogle, fakeLogin, userForSession, signOut, createSession }
 }
 
 export type AuthService = ReturnType<typeof createAuthService>

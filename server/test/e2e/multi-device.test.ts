@@ -1,4 +1,5 @@
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createHash, randomBytes } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Server } from 'node:http'
@@ -70,6 +71,24 @@ async function device(mobile = false) {
   await page.clock.setFixedTime(today)
   return page
 }
+
+describe('CLI browser authorization', () => {
+  it('prompts for login and authorizes the signed-in user without exposing the session', async () => {
+    const page = await device()
+    const verifier = randomBytes(32).toString('base64url')
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    await page.goto(`${origin}/cli-auth?challenge=${challenge}`)
+    await page.getByText('Log in using the account menu above, then return here to authorize the CLI.').waitFor()
+    await fakeLogin(page, 'cli@example.com')
+    await page.getByRole('button', { name: 'Authorize CLI' }).click()
+    const code = await page.getByLabel('Authorization code').inputValue()
+    const exchange = await page.request.post(`${origin}/api/v1beta/auth/cli/exchange`, { data: { code, verifier } })
+    expect((await exchange.json()).user.email).toBe('cli@example.com')
+    await page.goto(`${origin}/cli-auth?challenge=${challenge}`)
+    await page.getByRole('button', { name: 'Authorize CLI' }).waitFor()
+    expect(await page.getByText('Allow the CLI to access notes as cli@example.com?').isVisible()).toBe(true)
+  }, 30_000)
+})
 
 async function fakeLogin(page: Page, email: string) {
   await page.getByRole('button', { name: 'Log in', exact: true }).click()

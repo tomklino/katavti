@@ -34,6 +34,7 @@
         <LoginPanel />
       </div>
     </header>
+    <p v-if="cliPending && $store.state.user && $route.name !== 'cli-auth'" class="cli-return"><router-link to="/cli-auth">Return to CLI authorization</router-link></p>
     <router-view />
   </div>
 </template>
@@ -48,7 +49,7 @@ import { parseLabels } from '@/labels'
 export default defineComponent({
   components: { LoginPanel, MessageBar, LookbackMenu, ThemeToggle },
   created() { this.$store.dispatch('initializeAuth').catch(() => undefined) },
-  data() { return { startingDay: false, dayError: '', labelError: '', days: this.$store.state.days, bug: '', theme: initialTheme(), systemDark: false, colorQuery: null as MediaQueryList | null } },
+  data() { return { cliPending: !!localStorage.getItem('katavti.cli.challenge'), startingDay: false, dayError: '', labelError: '', days: this.$store.state.days, bug: '', theme: initialTheme(), systemDark: false, colorQuery: null as MediaQueryList | null } },
   computed: {
     resolvedTheme(): 'light' | 'dark' { return resolveTheme(this.theme, this.systemDark) },
     activeLabel(): string { return this.$store.state.label || this.$store.state.bug },

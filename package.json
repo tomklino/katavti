@@ -3,6 +3,7 @@
   "version": "0.3.2",
   "private": true,
   "type": "module",
+  "bin": { "katavti": "cli/katavti.mjs" },
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm --prefix client run serve\"",
     "dev:server": "tsx watch server/src/server.ts",
